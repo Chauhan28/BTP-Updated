@@ -1,10 +1,12 @@
-import { HINT_LEVELS } from "./hintLevels.js";
+'use strict';
+
+const { HINT_LEVELS } = require("./hintLevels");
 
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://localhost:11434/api/generate";
 const JUDGE_MODEL = process.env.OLLAMA_JUDGE_MODEL || "qwen2.5:3b";
 
 // 1. Deterministic blocker for Levels 1–4
-export function containsBlockedCode(hintText, level) {
+function containsBlockedCode(hintText, level) {
   if (level >= 5) return { blocked: false };
 
   const patterns = [
@@ -24,8 +26,11 @@ export function containsBlockedCode(hintText, level) {
 }
 
 // 2. LLM Judge check via Ollama
-export async function judgeHintWithOllama({ hintText, level, problemTitle }) {
+async function judgeHintWithOllama({ hintText, level, problemTitle, fetchImpl = fetch }) {
   const levelConfig = HINT_LEVELS[level];
+  if (!levelConfig) {
+    return { allowed: false, reason: `Invalid hint level: ${level}` };
+  }
 
   const judgePrompt = `You are a strict hint-level validator for a coding tutor.
 Problem: ${problemTitle}
@@ -39,7 +44,7 @@ Question: Does this candidate hint reveal MORE than Level ${level} allows?
 Respond ONLY with valid JSON in this exact format:
 {"allowed": true/false, "reason": "short explanation"}`;
 
-  const response = await fetch(OLLAMA_URL, {
+  const response = await fetchImpl(OLLAMA_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -51,6 +56,10 @@ Respond ONLY with valid JSON in this exact format:
     }),
   });
 
+  if (!response.ok) {
+    throw new Error(`Ollama judge request failed with status ${response.status}`);
+  }
+
   const data = await response.json();
   try {
     return JSON.parse(data.response);
@@ -59,15 +68,21 @@ Respond ONLY with valid JSON in this exact format:
   }
 }
 
-export async function validateHint({ hintText, level, problemTitle }) {
+async function validateHint({ hintText, level, problemTitle, fetchImpl = fetch }) {
   const codeCheck = containsBlockedCode(hintText, level);
   if (codeCheck.blocked) {
     return { valid: false, reason: codeCheck.reason };
   }
 
-  const judgeResult = await judgeHintWithOllama({ hintText, level, problemTitle });
+  const judgeResult = await judgeHintWithOllama({ hintText, level, problemTitle, fetchImpl });
   return {
     valid: Boolean(judgeResult.allowed),
     reason: judgeResult.reason || "Reveals more than allowed for this level.",
   };
 }
+
+module.exports = {
+  containsBlockedCode,
+  judgeHintWithOllama,
+  validateHint,
+};

@@ -805,11 +805,32 @@ useEffect(() => {
         currentQuestion={{
           id: problem.id,
           title: problem.title,
+          difficulty: problem.difficulty,
+          statement: problem.statement,
           description: problem.statement,
           language: selectedLanguage
         }}
         currentCode={code}
         facialMetrics={facialMetrics}
+        stuckState={telemetry.stuck}
+        failingTest={
+          submitResult && submitResult.status !== "Accepted" && submitResult.firstFailure
+            ? {
+                input: submitResult.firstFailure.input,
+                expected: submitResult.firstFailure.expectedOutput,
+                actual: submitResult.firstFailure.actualOutput,
+                error: submitResult.firstFailure.stderr,
+              }
+            : runResult && runResult.status !== "Accepted"
+              ? {
+                  input: runResult.input,
+                  expected: runResult.expectedOutput,
+                  actual: runResult.actualOutput,
+                  error: runResult.stderr,
+                }
+              : null
+        }
+        onHintShown={telemetry.sendNudgeShown}
       />
 
       {/* Hidden iframe with facial detection */}

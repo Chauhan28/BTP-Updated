@@ -13,7 +13,7 @@ const runRouter = require('./routes/run');
 const submitRouter = require('./routes/submit');
 const { errorHandler } = require('./middleware/errorHandler');
 
-const { checkStruggle, testStruggle, healthCheck } = require('./struggle-detection');  //Digvijay
+const { checkStruggle, generateHintEndpoint, testStruggle, healthCheck } = require('./struggle-detection');  //Digvijay
 
 const app = express();
 
@@ -44,8 +44,9 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 // NEW: struggle detection routes
 app.post('/api/check-struggle', checkStruggle);
+app.post('/api/hints/generate', generateHintEndpoint);
 app.get('/api/test-struggle', testStruggle);
-app.get('/api/health', healthCheck); 
+app.get('/api/health', healthCheck);
 
 
 

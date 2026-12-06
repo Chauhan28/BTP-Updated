@@ -1,6 +1,8 @@
-import { HINT_LEVELS } from "./hintLevels.js";
+'use strict';
 
-export function buildTutorPrompt({
+const { HINT_LEVELS } = require("./hintLevels");
+
+function buildTutorPrompt({
   problem,
   studentCode,
   failingTest, // { input, expected, actual, error }
@@ -8,7 +10,13 @@ export function buildTutorPrompt({
   rejectionReason = null,
 }) {
   const levelConfig = HINT_LEVELS[level];
-  const kb = problem.knowledgeBase;
+  if (!levelConfig) {
+    throw new Error(`Invalid hint level: ${level}`);
+  }
+  const kb = problem.knowledgeBase || {};
+  const commonMistakes = Array.isArray(kb.commonMistakes) ? kb.commonMistakes : [];
+  const draftHint = kb.draftHints?.[level] || "Guide the student based on their current code.";
+  const referenceCpp = kb.referenceSolution?.cpp || "";
 
   const failingTestBlock = failingTest
     ? `Latest Failing Test:
@@ -28,10 +36,10 @@ PROBLEM: ${problem.title} (${problem.difficulty})
 STATEMENT: ${problem.statement}
 
 PRIVATE TUTOR CONTEXT (Do not reveal directly unless allowed by level):
-- Key Idea: ${kb.keyIdea}
-- Common Mistakes: ${kb.commonMistakes.join(" | ")}
-- Draft Hint for Level ${level}: ${kb.draftHints[level]}
-${level === 5 ? `- Reference Solution:\n${kb.referenceSolution.cpp}` : ""}
+- Key Idea: ${kb.keyIdea || "N/A"}
+- Common Mistakes: ${commonMistakes.length > 0 ? commonMistakes.join(" | ") : "N/A"}
+- Draft Hint for Level ${level}: ${draftHint}
+${level === 5 && referenceCpp ? `- Reference Solution:\n${referenceCpp}` : ""}
 
 STUDENT'S CURRENT CODE:
 ${studentCode}
@@ -47,3 +55,5 @@ OUTPUT CONSTRAINTS:
 3. ${level < 5 ? "STRICTLY NO code blocks, NO backticks with code, and NO C++ syntax." : "You may include a minimal code snippet."}
 4. Output ONLY the hint text.`;
 }
+
+module.exports = { buildTutorPrompt };

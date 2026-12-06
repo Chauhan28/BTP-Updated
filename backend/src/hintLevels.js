@@ -1,4 +1,6 @@
-export const HINT_LEVELS = {
+'use strict';
+
+const HINT_LEVELS = {
   1: {
     name: "Conceptual Nudge",
     rule: "Ask a guiding question or point out the core observation. Do NOT name specific data structures, algorithms, or code.",
@@ -25,3 +27,5 @@ export const HINT_LEVELS = {
     allowCode: true,
   },
 };
+
+module.exports = { HINT_LEVELS };
