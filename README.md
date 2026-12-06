@@ -1,4 +1,4 @@
-# BTP online judge — backend layer
+# BTP online judge 
 
 Wires the LeetCode-style frontend (`stvy2346/btp`) to the C++ sandbox judge
 you already have, by doing the part neither of those two pieces does on its
