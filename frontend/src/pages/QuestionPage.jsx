@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import Editor from "@monaco-editor/react";
+import { useTelemetry } from '../telemetry/useTelemetry';
+import StuckDebugPanel from '../components/StuckDebugPanel';
 import {
   ChevronLeft,
   ChevronRight,
@@ -74,8 +76,11 @@ export default function QuestionPage() {
   const [submitResult, setSubmitResult] = useState(null);
 
   // Facial detection & hints
-const [facialMetrics, setFacialMetrics] = useState(null);
-const [userId, setUserId] = useState('student-123');
+  const [facialMetrics, setFacialMetrics] = useState(null);
+  const [userId, setUserId] = useState('student-123');
+
+  const [editorInstance, setEditorInstance] = useState(null);
+  const telemetry = useTelemetry({ editor: editorInstance, problem });
 
   // When problem or language changes, set code to the starter template
   useEffect(() => {
@@ -139,6 +144,7 @@ useEffect(() => {
         body: JSON.stringify(body),
       });
       const data = await res.json();
+      telemetry.sendRunResult(data, 'run');
       setRunResult({
         status: data.verdict,
         caseNum: data.caseNum,
@@ -171,6 +177,7 @@ useEffect(() => {
         body: JSON.stringify({ language: selectedLanguage, code }),
       });
       const data = await res.json();
+      telemetry.sendRunResult(data, 'submit');
       setSubmitResult({
         status: data.verdict,
         totalPassed: data.totalPassed,
@@ -506,6 +513,7 @@ useEffect(() => {
                   fontFamily: "Fira Code, Consolas, Monaco, monospace",
                   fontLigatures: true,
                 }}
+                onMount={(editor) => setEditorInstance(editor)}
               />
             </div>
           </div>
@@ -812,6 +820,12 @@ useEffect(() => {
         // sandbox="allow-same-origin allow-scripts allow-camera allow-microphone"
         allow="camera; microphone"
       />
+
+      {/*<StuckDebugPanel
+        stuck={telemetry.stuck}
+        connected={telemetry.connected}
+        onManualStuck={telemetry.sendManualStuck}
+      />*/}
    
     </div>
   );

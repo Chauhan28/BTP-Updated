@@ -7,6 +7,7 @@ const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 
 const config = require('./config');
+const { attachTelemetryChannel } = require('./telemetry/telemetryChannel');
 const problemsRouter = require('./routes/problems');
 const runRouter = require('./routes/run');
 const submitRouter = require('./routes/submit');
@@ -56,9 +57,9 @@ app.use((req, res) => res.status(404).json({ error: 'Not found.' }));
 app.use(errorHandler);
 
 if (require.main === module) {
-  app.listen(config.port, () => {
-    console.log(`BTP judge backend listening on port ${config.port}`);
-    console.log(`Forwarding executions to judge at ${config.judgeUrl}`);
+  const server = app.listen(config.port, () => console.log(`backend on :${config.port}`));
+  attachTelemetryChannel(server, {
+    allowedOrigins: config.corsOrigin === '*' ? ['*'] : config.corsOrigin.split(',').map((s) => s.trim()),
   });
 }
 

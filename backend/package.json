@@ -6,7 +6,9 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "test": "node --test src/stuck/__tests__/stuckDetector.test.js",
+    "telemetry:smoke": "node scripts/telemetry-smoke.js"
   },
   "engines": {
     "node": ">=18"
@@ -16,6 +18,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
-    "express-rate-limit": "^7.4.0"
+    "express-rate-limit": "^7.4.0",
+    "ws": "^8.23.1"
   }
 }
