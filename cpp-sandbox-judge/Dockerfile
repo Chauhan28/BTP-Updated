@@ -17,7 +17,7 @@ RUN groupadd -g 10001 sandbox && \
     useradd -u 10001 -g sandbox -M -s /usr/sbin/nologin sandbox
 
 COPY sandbox-entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
-RUN chmod 755 /usr/local/bin/sandbox-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/sandbox-entrypoint.sh && chmod 755 /usr/local/bin/sandbox-entrypoint.sh
 
 # Some tools fall back to $HOME for scratch files; point it at the tmpfs
 # that's actually writable at runtime instead of an unwritable "/".

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import Editor from "@monaco-editor/react";
 import { useTelemetry } from '../telemetry/useTelemetry';
@@ -61,6 +61,7 @@ export default function QuestionPage() {
   // Language & Code state
   const [selectedLanguage, setSelectedLanguage] = useState("cpp");
   const [code, setCode] = useState("");
+  const codeRef = useRef("");
   const [copied, setCopied] = useState(false);
 
   // Active tabs
@@ -85,7 +86,12 @@ export default function QuestionPage() {
   // When problem or language changes, set code to the starter template
   useEffect(() => {
     if (problem && problem.starterCodes) {
-      setCode(problem.starterCodes[selectedLanguage] || "");
+      const starter = problem.starterCodes[selectedLanguage] || "";
+      codeRef.current = starter;
+      setCode(starter);
+      if (editorInstance && editorInstance.getValue() !== starter) {
+        editorInstance.setValue(starter);
+      }
     }
     setRunResult(null);
     setSubmitResult(null);
@@ -113,7 +119,8 @@ useEffect(() => {
 
   // Copy code to clipboard
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(code);
+    const currentCode = editorInstance ? editorInstance.getValue() : codeRef.current;
+    navigator.clipboard.writeText(currentCode);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -121,7 +128,12 @@ useEffect(() => {
   // Reset code to initial starter
   const handleResetCode = () => {
     if (problem && problem.starterCodes) {
-      setCode(problem.starterCodes[selectedLanguage] || "");
+      const starter = problem.starterCodes[selectedLanguage] || "";
+      codeRef.current = starter;
+      setCode(starter);
+      if (editorInstance) {
+        editorInstance.setValue(starter);
+      }
     }
   };
 
@@ -132,10 +144,11 @@ useEffect(() => {
     setRunResult(null);
     setSubmitResult(null);
 
+    const currentCode = editorInstance ? editorInstance.getValue() : codeRef.current;
     const body =
       testcaseTab === "custom"
-        ? { language: selectedLanguage, code, customInput: customInput }
-        : { language: selectedLanguage, code, testCaseIndex: testcaseTab };
+        ? { language: selectedLanguage, code: currentCode, customInput: customInput }
+        : { language: selectedLanguage, code: currentCode, testCaseIndex: testcaseTab };
 
     try {
       const res = await fetch(`${API_BASE}/api/problems/${problem.id}/run`, {
@@ -144,17 +157,31 @@ useEffect(() => {
         body: JSON.stringify(body),
       });
       const data = await res.json();
+      if (!res.ok) {
+        setRunResult({
+          status: data.verdict || "Error",
+          actualOutput: data.error || data.message || `Request failed with HTTP ${res.status}`,
+          runtime: "—",
+          memory: "—",
+          stdout: "",
+          stderr: data.error || "",
+        });
+        return;
+      }
       telemetry.sendRunResult(data, 'run');
       setRunResult({
         status: data.verdict,
         caseNum: data.caseNum,
         input: data.input,
         expectedOutput: data.expectedOutput,
-        actualOutput: data.actualOutput ?? data.message,
+        actualOutput:
+          data.actualOutput !== null && data.actualOutput !== undefined && data.actualOutput !== ""
+            ? data.actualOutput
+            : data.message || "(empty)",
         runtime: data.run ? `${data.run.timeMs} ms` : "—",
         memory: "—", // the judge enforces a memory cap but doesn't report usage
         stdout: data.run?.stdout ?? "",
-        stderr: data.run?.stderr || data.compile?.stderr || "",
+        stderr: data.run?.stderr || data.compile?.stderr || data.detail || "",
       });
     } catch (err) {
       setRunResult({ status: "Internal Error", actualOutput: String(err) });
@@ -170,13 +197,24 @@ useEffect(() => {
     setRunResult(null);
     setSubmitResult(null);
 
+    const currentCode = editorInstance ? editorInstance.getValue() : codeRef.current;
+
     try {
       const res = await fetch(`${API_BASE}/api/problems/${problem.id}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ language: selectedLanguage, code }),
+        body: JSON.stringify({ language: selectedLanguage, code: currentCode }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        setSubmitResult({
+          status: data.verdict || "Error",
+          runtime: "—",
+          memory: "—",
+          error: data.error || data.message || `Request failed with HTTP ${res.status}`,
+        });
+        return;
+      }
       telemetry.sendRunResult(data, 'submit');
       setSubmitResult({
         status: data.verdict,
@@ -188,7 +226,7 @@ useEffect(() => {
         firstFailure: data.firstFailure,
       });
     } catch (err) {
-      setSubmitResult({ status: "Internal Error" });
+      setSubmitResult({ status: "Internal Error", error: String(err) });
     } finally {
       setIsSubmitting(false);
     }
@@ -499,8 +537,12 @@ useEffect(() => {
               <Editor
                 height="100%"
                 language={LANGUAGE_CONFIG[selectedLanguage]?.monacoLang || "cpp"}
-                value={code}
-                onChange={(val) => setCode(val || "")}
+                defaultValue={problem?.starterCodes?.[selectedLanguage] || ""}
+                onChange={(val) => {
+                  const next = val || "";
+                  codeRef.current = next;
+                  setCode(next);
+                }}
                 theme="vs-dark"
                 options={{
                   fontSize: 13,
@@ -513,7 +555,13 @@ useEffect(() => {
                   fontFamily: "Fira Code, Consolas, Monaco, monospace",
                   fontLigatures: true,
                 }}
-                onMount={(editor) => setEditorInstance(editor)}
+                onMount={(editor) => {
+                  setEditorInstance(editor);
+                  const starter = codeRef.current || problem?.starterCodes?.[selectedLanguage] || "";
+                  if (starter && editor.getValue() !== starter) {
+                    editor.setValue(starter);
+                  }
+                }}
               />
             </div>
           </div>
@@ -686,6 +734,12 @@ useEffect(() => {
                               </div>
                             </div>
                           </div>
+
+                          {submitResult.error && (
+                            <div className="bg-[#090d16] border border-rose-900/50 rounded-lg p-2.5 font-mono text-xs text-rose-300 whitespace-pre-wrap">
+                              {submitResult.error}
+                            </div>
+                          )}
 
                           {!isAccepted && submitResult.firstFailure && (
                             <div className="space-y-2 text-xs">

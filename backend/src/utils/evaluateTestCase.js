@@ -46,6 +46,7 @@ async function evaluateTestCase({ spec, testCaseInput, expectedOutput = null, us
       ...base,
       verdict: STATUS_VERDICTS[judgeResult.status] || 'Internal Error',
       message: judgeResult.message,
+      detail: judgeResult.detail || null,
       actualOutput: null,
       passed: false,
     };
