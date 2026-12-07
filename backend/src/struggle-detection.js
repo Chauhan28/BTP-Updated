@@ -95,7 +95,7 @@ async function checkStruggle(req, res) {
       ? facialScore
       : Math.round((Number(stuckState?.score) || 0) * 100);
 
-    const isStruggling = facialScore >= 50 || telemetryStruggle;
+    const isStruggling = facialScore >= 20 || telemetryStruggle;
 
     console.log(`[${new Date().toISOString()}] User ${userId} | Q ${questionId} | Score: ${score} | TelemetryNudge: ${telemetryStruggle}`);
 
@@ -110,7 +110,7 @@ async function checkStruggle(req, res) {
     const timeSinceLast = (Date.now() - hintData.lastTime) / 1000;
     const isManual = Boolean(stuckState?.manual);
 
-    if (!isManual && hintData.count > 0 && timeSinceLast < 30) {
+    if (!isManual && hintData.count > 0 && timeSinceLast < 5) {
       return res.json({
         shouldShowHint: false,
         score,
