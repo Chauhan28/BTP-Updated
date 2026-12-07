@@ -10,6 +10,8 @@ const HintDisplay = ({
   stuckState = null, // From StuckDetector WebSocket telemetry
   failingTest = null, // Latest failing run/submit test case
   onHintShown = null, // Notifies telemetry that a hint was displayed
+  manualTrigger = 0, // Increment to request a hint directly, bypassing stuck detection
+  onLoadingChange = null,
 }) => {
   const [hint, setHint] = useState(null);
   const [hintCount, setHintCount] = useState(0);
@@ -18,6 +20,7 @@ const HintDisplay = ({
   const [score, setScore] = useState(0);
   const lastCheckRef = useRef(0);
   const lastNudgeSeqRef = useRef(null);
+  const lastManualTriggerRef = useRef(0);
   const inFlightRef = useRef(false);
 
   const requestStruggleCheck = useCallback(async () => {
@@ -80,6 +83,54 @@ const HintDisplay = ({
     lastNudgeSeqRef.current = stuckState.seq;
     requestStruggleCheck();
   }, [stuckState, userId, questionId, requestStruggleCheck]);
+
+  // Direct "I'm Stuck" button path (bypasses stuck detection)
+  const requestDirectHint = useCallback(async () => {
+    if (!userId || !questionId || inFlightRef.current) return;
+    inFlightRef.current = true;
+    onLoadingChange?.(true);
+
+    try {
+      const response = await fetch('/api/hints/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          questionId,
+          question: currentQuestion,
+          currentCode,
+          failingTest,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.hint) {
+        setHint(data.hint);
+        setHintCount(data.hintCount || data.hintNumber || 1);
+        setLevelName(data.levelName || '');
+        setIsSolution(Boolean(data.isSolution));
+        onHintShown?.();
+      } else if (data.error) {
+        setHint(`Could not generate hint: ${data.error}`);
+        setLevelName('Error');
+        setIsSolution(false);
+      }
+    } catch (err) {
+      console.error('Error generating direct hint:', err);
+      setHint(`Could not generate hint: ${err.message}`);
+      setLevelName('Error');
+      setIsSolution(false);
+    } finally {
+      inFlightRef.current = false;
+      onLoadingChange?.(false);
+    }
+  }, [userId, questionId, currentQuestion, currentCode, failingTest, onHintShown, onLoadingChange]);
+
+  useEffect(() => {
+    if (!manualTrigger || manualTrigger === lastManualTriggerRef.current) return;
+    lastManualTriggerRef.current = manualTrigger;
+    requestDirectHint();
+  }, [manualTrigger, requestDirectHint]);
 
   if (!hint) return null;
 

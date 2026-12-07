@@ -46,6 +46,10 @@ services:
       - JUDGE_URL=http://cpp-sandbox-api:3000/execute
       - CORS_ORIGIN=http://localhost:5173
       - SUBMIT_CONCURRENCY=3
+      - TELEMETRY_LOG_DIR=/app/logs/telemetry
+      - TELEMETRY_LOG_CODE=1
+    volumes:
+      - ./backend/logs:/app/logs
     depends_on:
       - cpp-sandbox-api
     restart: unless-stopped

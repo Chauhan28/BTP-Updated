@@ -79,6 +79,8 @@ export default function QuestionPage() {
   // Facial detection & hints
   const [facialMetrics, setFacialMetrics] = useState(null);
   const [userId, setUserId] = useState('student-123');
+  const [manualHintTrigger, setManualHintTrigger] = useState(0);
+  const [isLoadingHint, setIsLoadingHint] = useState(false);
 
   const [editorInstance, setEditorInstance] = useState(null);
   const telemetry = useTelemetry({ editor: editorInstance, problem });
@@ -311,6 +313,20 @@ useEffect(() => {
 
         {/* Global Action Buttons */}
         <div className="flex items-center space-x-2">
+          {/* I'm Stuck Button (bypasses stuck detection) */}
+          <button
+            onClick={() => {
+              telemetry.sendManualStuck();
+              setManualHintTrigger((n) => n + 1);
+            }}
+            disabled={isLoadingHint}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold shadow-sm transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+            title="Get a hint right away"
+          >
+            <HelpCircle className={`w-3.5 h-3.5 text-amber-400 ${isLoadingHint ? "animate-spin" : ""}`} />
+            <span>{isLoadingHint ? "Getting Hint..." : "I'm Stuck"}</span>
+          </button>
+
           {/* Run Button */}
           <button
             onClick={handleRunCode}
@@ -885,6 +901,8 @@ useEffect(() => {
               : null
         }
         onHintShown={telemetry.sendNudgeShown}
+        manualTrigger={manualHintTrigger}
+        onLoadingChange={setIsLoadingHint}
       />
 
       {/* Hidden iframe with facial detection */}
